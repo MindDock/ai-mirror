@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { EMOTION_LABELS } from '../utils/psychology';
 
 export default function LiveStatusBar({ emotionSnapshot, poseSnapshot, isListening }) {
@@ -5,6 +6,19 @@ export default function LiveStatusBar({ emotionSnapshot, poseSnapshot, isListeni
     ? EMOTION_LABELS[emotionSnapshot.dominant]
     : null;
   const emotionColor = emotionLabel?.color || 'rgba(128, 203, 196, 0.6)';
+
+  // Track how long since last face detection
+  const [noFaceMs, setNoFaceMs] = useState(0);
+  useEffect(() => {
+    if (emotionSnapshot) {
+      const t = setTimeout(() => setNoFaceMs(0), 0);
+      return () => clearTimeout(t);
+    }
+    const t = setInterval(() => setNoFaceMs(n => n + 500), 500);
+    return () => clearInterval(t);
+  }, [emotionSnapshot]);
+  const searching = noFaceMs > 0 && noFaceMs < 6000;
+  const noFace = noFaceMs >= 6000;
 
   // Emotion scores for display
   const scores = emotionSnapshot?.scores || {};
@@ -26,7 +40,7 @@ export default function LiveStatusBar({ emotionSnapshot, poseSnapshot, isListeni
       <div className="status-section">
         <div className="status-section-title">
           <div className="status-dot-pulse" style={{ background: emotionColor }} />
-          情绪 · {emotionLabel?.name || '检测中'}
+          情绪 · {emotionLabel?.name || (noFace ? '未找到人脸' : searching ? '搜索中...' : '等待检测')}
         </div>
         <div className="status-indices">
           <StatusIndex label="开心" value={happinessIndex} color="#80cbc4" />

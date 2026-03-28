@@ -33,28 +33,59 @@ export function useMediaPipe() {
       if (!mountedRef.current) return;
 
       setLoadingStatus('正在加载人脸识别模型...');
-      const face = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: '/models/face_landmarker.task',
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
-        numFaces: 1,
-        outputFaceBlendshapes: true,
-        outputFacialTransformationMatrixes: false,
-      });
+      let face;
+      try {
+        face = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: '/models/face_landmarker.task',
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          numFaces: 1,
+          outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: false,
+        });
+        console.log('[心镜] 人脸模型加载成功 (GPU)');
+      } catch {
+        console.warn('[心镜] GPU加速不可用，回退到CPU模式');
+        face = await FaceLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: '/models/face_landmarker.task',
+            delegate: 'CPU',
+          },
+          runningMode: 'VIDEO',
+          numFaces: 1,
+          outputFaceBlendshapes: true,
+          outputFacialTransformationMatrixes: false,
+        });
+        console.log('[心镜] 人脸模型加载成功 (CPU)');
+      }
 
       if (!mountedRef.current) return;
 
       setLoadingStatus('正在加载姿态检测模型...');
-      const pose = await PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: '/models/pose_landmarker_lite.task',
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
-        numPoses: 1,
-      });
+      let pose;
+      try {
+        pose = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: '/models/pose_landmarker_lite.task',
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        });
+        console.log('[心镜] 姿态模型加载成功 (GPU)');
+      } catch {
+        pose = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: '/models/pose_landmarker_lite.task',
+            delegate: 'CPU',
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        });
+        console.log('[心镜] 姿态模型加载成功 (CPU)');
+      }
 
       if (!mountedRef.current) return;
 
@@ -138,15 +169,18 @@ export function useMediaPipe() {
 
     snapshotTimerRef.current = setInterval(() => {
       const face = latestFaceRef.current;
-      if (face?.faceBlendshapes?.[0]?.categories) {
-        const emotion = detectEmotion(face.faceBlendshapes[0].categories);
-        setEmotionSnapshot(emotion);
+      const faceCategories = face?.faceBlendshapes?.[0]?.categories;
+      if (faceCategories?.length > 0) {
+        const emotion = detectEmotion(faceCategories);
+        if (emotion) setEmotionSnapshot(emotion);
+      } else {
+        console.debug('[心镜] 未检测到人脸', { faceResult: !!face, blendshapes: face?.faceBlendshapes?.length ?? 'none' });
       }
 
       const pose = latestPoseRef.current;
       if (pose?.landmarks?.[0]) {
         const poseData = analyzePose(pose.landmarks[0]);
-        setPoseSnapshot(poseData);
+        if (poseData) setPoseSnapshot(poseData);
       }
     }, SNAPSHOT_INTERVAL);
 

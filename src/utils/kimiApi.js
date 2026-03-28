@@ -278,7 +278,7 @@ export function parseAssessment(fullText) {
     console.log('[心镜] 解析到评估数据:', assessment);
     return { text, assessment };
   } catch (e) {
-    console.warn('[心镜] 评估数据JSON解析失败:', e.message, '原始:', match[1]?.slice(0, 200));
+    console.warn('[心镜] 评估数据JSON解析失败:', e.message, '原始:', jsonStr?.slice(0, 200));
     return { text, assessment: null };
   }
 }
